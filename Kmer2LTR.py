@@ -56,8 +56,10 @@ else:
         WFA_BIN = WFA1
         print(f"[INFO] Using WFA binary: {WFA1}")
     elif _test_wfa(WFA2):
+        # Same wfa.cpp; wfa_linux1 needs glibc >= 2.34, wfa_linux2 only 2.17.
         WFA_BIN = WFA2
-        print(f"[INFO] Primary WFA failed; using fallback: {WFA2}")
+        print(f"[INFO] Using WFA binary: {WFA2} (the build for older Linux "
+              f"systems; same aligner as wfa_linux1)")
     else:
         print(
             "[FATAL] Neither wfa_linux1 nor wfa_linux2 executed successfully.\n"
