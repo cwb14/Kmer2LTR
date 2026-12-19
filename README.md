@@ -148,7 +148,13 @@ Run the tests with `pytest`.
 
 ## Citation
 
-If this is useful in published work, please cite the repository.
+Kmer2LTR was published with PrinTE. If you use it, please cite the paper and say
+which version you used (this is 1.1.0; the paper used 1.0.0):
+
+> Benson CW, Chen TH, Thomson SJ, Deng CH, Ou S. PrinTE: a forward simulation
+> framework for studying the role of transposable elements in genome expansion and
+> contraction. *Nature Communications* 17, 11126 (2026).
+> https://doi.org/10.1038/s41467-026-78884-0
 
 ## License
 
