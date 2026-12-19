@@ -926,7 +926,7 @@ Kmer2LTR/
 │   ├── cigar.py extended CIGAR and cs emission
 │   ├── extras.py derived records: consensus, internal, perfect, trimmed
 │   ├── genome.py Stage 6: reference windows, orientation, TSDs
-│   ├── cluster.py mmseqs2 identity sweep
+│   ├── cluster.py families: tight groups, majority-supported linkage
 │   ├── plot.py K2P density figure
 │   └── runner.py parallel driver, ordered writer, resume
 ├── tests/          pytest, tiny synthetic fixtures

@@ -232,6 +232,24 @@ def test_ltr_cluster_keeps_the_consensus_and_internal_cluster_drops_its_fasta(tm
     assert leftovers == [], f"mmseqs scratch survived: {leftovers}"
 
 
+def test_only_the_consensus_ltrs_are_clustered_with_linkage(tmp_path, monkeypatch):
+    from kmer2ltr import cluster
+    seen = {}
+
+    def fake(fasta, threads=1, min_seq_id=None, verbose=False, linkage=True):
+        seen[Path(fasta).name] = linkage
+        table = Path(str(fasta)[:-3] + f"_id{min_seq_id:.2f}_cluster.tsv")
+        table.write_text("a\ta\n")
+        return [table]
+
+    monkeypatch.setattr(cluster, "available", lambda: True)
+    monkeypatch.setattr(cluster, "cluster", fake)
+    inp = _fa_flanked(tmp_path, n=3)
+    assert main([str(inp), "-o", str(tmp_path / "o.tsv"), "--ltr-cluster",
+                 "--internal-cluster", "--min-seq-id", "0.8"]) == 0
+    assert seen == {"o.consensus.fa": True, "o.internal.fa": False}
+
+
 def test_clustering_without_mmseqs_fails_before_doing_any_work(tmp_path, capsys, monkeypatch):
     from kmer2ltr import cluster
     monkeypatch.setattr(cluster, "available", lambda: False)
@@ -281,10 +299,12 @@ def test_an_unusable_output_path_fails_cleanly(tmp_path, capsys, out):
     assert "not a usable path" in capsys.readouterr().err
 
 
-def test_min_seq_id_finer_than_the_naming_is_refused(tmp_path, capsys):
+def test_min_seq_id_finer_than_the_naming_is_refused(tmp_path, capsys, monkeypatch):
     """Identities are used to two decimals in both the mmseqs argument and the
     file name, so 0.999 would run at 1.00 -- one cluster per sequence -- in a
     file named for the value it was not run at."""
+    from kmer2ltr import cluster
+    monkeypatch.setattr(cluster, "available", lambda: True)
     inp = _fa_flanked(tmp_path, n=1)
     rc = main([str(inp), "-o", str(tmp_path / "o.tsv"), "--ltr-cluster",
                "--min-seq-id", "0.999"])

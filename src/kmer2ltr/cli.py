@@ -46,7 +46,7 @@ def _parser() -> argparse.ArgumentParser:
                     help="group elements into families by consensus LTR "
                          "-> <out>.consensus.fa and <out>.consensus_id<ID>_cluster.tsv")
     ex.add_argument("--internal-cluster", action="store_true",
-                    help="the same over internal (between-LTR) regions "
+                    help="cluster internal (between-LTR) regions "
                          "-> <out>.internal_id<ID>_cluster.tsv")
     ex.add_argument("--perfect-ltr-rt", nargs="+", choices=PERFECT_MODES,
                     metavar="MODE", default=None,
@@ -179,10 +179,10 @@ def _validate(args, spec: ExtraSpec) -> str | None:
     return None
 
 
-def _cluster_and_report(fasta, args, drop: bool) -> bool:
+def _cluster_and_report(fasta, args, drop: bool, linkage: bool) -> bool:
     """Cluster one auxiliary FASTA, reporting what was written. True if all ran."""
     wanted = len(cluster.identities(args.min_seq_id))
-    tsvs = cluster.cluster(fasta, args.threads, args.min_seq_id, args.verbose)
+    tsvs = cluster.cluster(fasta, args.threads, args.min_seq_id, args.verbose, linkage)
     complete = len(tsvs) == wanted
     if tsvs:
         # Name every table when the sweep is incomplete: an elided ".. " range
@@ -273,14 +273,15 @@ def main(argv: list[str] | None = None) -> int:
     if writer is not None:
         for key, path in sorted(writer.paths.items()):
             print(f"Kmer2LTR: wrote {path} ({writer.counts[key]} records)", file=sys.stderr)
-        for flag, key, drop in ((args.ltr_cluster, "consensus", False),
-                                (args.internal_cluster, "internal", True)):
+        # (flag, sequence, scratch FASTA, majority linkage)
+        for flag, key, drop, linkage in ((args.ltr_cluster, "consensus", False, True),
+                                         (args.internal_cluster, "internal", True, False)):
             if not flag:
                 continue
             if key not in writer.paths:
                 print(f"Kmer2LTR: warning: no {key} sequence to cluster", file=sys.stderr)
                 rc = 1
-            elif not _cluster_and_report(writer.paths[key], args, drop=drop):
+            elif not _cluster_and_report(writer.paths[key], args, drop, linkage):
                 # A clustering that did not finish must be visible to `$?`, or a
                 # shell pipeline carries on into tables that are not there.
                 rc = 1

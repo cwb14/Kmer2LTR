@@ -565,6 +565,135 @@ two populations by 19 and 37 points using a signal it never reads.
 
 ---
 
+## Family clustering
+
+`--ltr-cluster` builds families in three steps (`src/kmer2ltr/cluster.py`).
+
+1. Near-identical copies are collapsed into tight groups around a representative
+   (mmseqs set cover at 90% identity over 80% of both sequences).
+2. The representatives are compared with each other on both strands. A match is
+   the family identity over half of both sequences.
+3. Working from the most similar matches down, two groups are joined only when,
+   on each side, the members whose tight group matches the other side add up to
+   at least half the size of the smaller group.
+
+A match that involves a minority of either family therefore cannot fuse two
+families, while a lone old copy still joins the family it resembles. The previous
+release used connected components, where one matching pair is enough to fuse two
+families. Identities above 0.90 are finer than a tight group and still use
+connected components, as do internal regions at every identity.
+
+**Truth and score.** Each element takes the name of its best hit in a curated
+LTR-RT library (blastn dc-megablast, identity >= 80%, the entry covering >= 80%
+of its consensus LTR). Purity is the share of named elements that carry the majority
+name of their family, inverse purity the share that sit in the family holding
+most of their name, and F their harmonic mean. Over-merging lowers purity,
+over-splitting lowers inverse purity. `bench/family_score.py` computes all of
+it; the score was fixed before any alternative was run.
+
+| dataset | elements | named | library names with >= 5 elements |
+|---|---|---|---|
+| *Arabidopsis* (*A. thaliana*, *A. halleri*, *A. arenosa*, pooled) | 10,260 | 806 | 30 |
+| rice (*Oryza minuta*, named against the *O. sativa* library) | 24,608 | 2,961 | 70 |
+| maize B73 | 127,165 | 65,023 | 111 |
+
+**F at every identity, previous release against this one.**
+
+| dataset | rule | 0.70 | 0.75 | 0.80 | 0.85 | 0.90 | 0.95 | 0.98 |
+|---|---|---|---|---|---|---|---|---|
+| *Arabidopsis* | previous | 0.821 | 0.854 | 0.833 | 0.751 | 0.627 | 0.441 | 0.372 |
+| | this | **0.874** | **0.882** | **0.882** | **0.849** | **0.805** | **0.662** | **0.453** |
+| rice | previous | 0.836 | 0.868 | 0.858 | 0.715 | 0.490 | 0.220 | 0.171 |
+| | this | **0.909** | **0.909** | **0.916** | **0.904** | **0.761** | **0.632** | **0.315** |
+| maize | previous | 0.942 | 0.933 | **0.932** | **0.929** | **0.859** | 0.554 | 0.162 |
+| | this | **0.943** | **0.942** | 0.906 | 0.814 | 0.587 | 0.554 | 0.162 |
+
+At 0.75:
+
+| dataset | rule | families | single-copy | largest family | purity | inverse purity |
+|---|---|---|---|---|---|---|
+| *Arabidopsis* | previous | 3,147 | 21.6% | 4.4% | 0.981 | 0.756 |
+| | this | 2,641 | 17.3% | 4.6% | 0.962 | 0.815 |
+| rice | previous | 4,767 | 15.7% | 20.7% | 0.928 | 0.815 |
+| | this | 2,669 | 8.2% | 6.2% | 0.904 | 0.914 |
+| maize | previous | 6,890 | 4.2% | 27.5% | 0.967 | 0.902 |
+| | this | 4,771 | 2.9% | 15.2% | 0.988 | 0.901 |
+
+Three things to read off these tables.
+
+- **The largest families were chains.** In maize the previous rule put *Ji* and
+  *Opie* in one family holding 27.5% of all elements, and in rice an *Ogre* and
+  an *Angela* family in one holding 20.7%. Both are separate now.
+- **The previous sweep was not nested.** The largest maize family grew from
+  14.8% of elements at 0.70 to 27.5% at 0.75, although a higher identity can
+  only split. From 0.70 to 0.90 families now nest by construction; 0.95 and
+  0.98 are still connected components and need not sit inside the 0.90 families.
+- **Where this release scores lower: maize at 0.80 to 0.90.** Families there are
+  purer (0.989 to 0.996 against 0.966 to 0.973) but split curated names. At 0.80
+  the loss is one name, *cinful-zeon*, which comes as two families of 12,914 and
+  3,781 named elements that join at 0.75; the two differ in element length
+  (median 7.5 kb against 9.5 kb) and hit different library entries. At 0.95
+  and 0.98 the maize tables are identical to the previous release.
+
+In *Arabidopsis* and rice the previous release also ran mmseqs in protein mode:
+mmseqs guesses the alphabet, and a consensus FASTA rich in ambiguity codes is
+read as protein. The type is now stated. At 0.95 and 0.98 the rule did not
+change, so the gain there in those two datasets is that fix alone. At 0.75 and
+0.80, `components` below is the previous rule with the fix, which separates the
+two effects.
+
+**Alternatives.** One thing changed at a time (`bench/family_variants.py`), F at
+0.75 / 0.80:
+
+| variant | *Arabidopsis* | rice | maize |
+|---|---|---|---|
+| shipped | 0.882 / 0.882 | 0.909 / 0.916 | 0.942 / 0.906 |
+| `components` (connected components) | 0.838 / 0.868 | 0.860 / 0.870 | 0.933 / 0.932 |
+| `one-sided` (no test on the larger group) | 0.881 / 0.881 | 0.907 / 0.918 | 0.943 / 0.939 |
+| `support=0.25` | 0.890 / 0.893 | 0.911 / 0.927 | 0.945 / 0.942 |
+| `support=0.75` | 0.853 / 0.852 | 0.895 / 0.904 | 0.932 / 0.900 |
+| `coverage=0.8` | 0.713 / 0.711 | 0.774 / 0.771 | 0.727 / 0.711 |
+| `tight=0.85` | 0.873 / 0.870 | 0.894 / 0.904 | 0.907 / 0.903 |
+| `tight=0.95` | 0.908 / 0.899 | 0.907 / 0.922 | 0.941 / 0.901 |
+| `hits=100000` (all hits) | 0.882 / 0.882 | 0.909 / 0.916 | 0.943 / 0.906 |
+
+The shipped constants are the conventional ones (a majority, half of both
+sequences), not the best-scoring row: `support=0.25` scores higher in all three
+datasets and was not adopted. `one-sided` scores about the same on LTRs, and
+higher on maize at 0.80. It was rejected for a flaw the LTR tables do not show:
+a single element that matches a whole other family pulls that family in. On
+rice internal regions, where such elements are common (an internal region
+carrying a nested copy of another family), it put 36% of all elements in one
+family.
+
+**Internal regions keep connected components.** Linkage was tried on them and
+not adopted. On rice it lowered clade agreement (the share of classified
+elements carrying their family's majority clade) from 0.957 to 0.898 at 0.75 and
+from 0.998 to 0.928 at 0.80, for an F of 0.807 against 0.800. In *Arabidopsis*
+it changed little (clade agreement 0.997 against 0.998, F 0.735 against 0.726).
+A match between two internal regions is weaker evidence than a match between
+two LTRs, because either region may carry someone else's insertion.
+`--internal-cluster` gives the same families as the previous release (checked
+on rice and *Arabidopsis* at 0.75).
+
+**Tight groups are approximate.** mmseqs clusters in cascaded steps, so a
+member can sit in a group through an intermediate representative: 5% of members
+in *Arabidopsis* and in rice do not match their final representative at 0.90
+over 0.8 of both sequences. Moving those members to a representative they do
+match, or into a group of their own, changed F by at most 0.003 at any identity
+in either dataset, so the faster grouping is kept.
+
+**Consensus LTR against the full-length element.** The same rule on full-length
+*Arabidopsis* elements gives F 0.780 / 0.761 at 0.75 / 0.80, against
+0.882 / 0.882 on consensus LTRs.
+
+**Cost.** The family identities (0.70 to 0.90) share one clustering and one
+search: about 10 minutes for the 127,165 maize LTRs on 32 threads of a busy
+server. The whole sweep takes 3 to 4 minutes on the two smaller datasets. The
+previous release took about 1 minute per identity on maize.
+
+---
+
 ## Reproducing
 
 ```bash
@@ -576,6 +705,8 @@ python bench/run_configs.py --help          # named pipeline configurations
 python bench/calibrate_flank_threshold.py --help
 python bench/report.py --help               # comparison tables
 python bench/genome_sweep.py --help         # the --genome parameter grid
+python bench/family_variants.py --help      # family rule, one alternative at a time
+python bench/family_score.py --help         # families against curated names
 ```
 
 The genome sweep needs the annotator's `*.work/` directories to split by source;

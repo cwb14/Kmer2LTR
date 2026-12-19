@@ -135,16 +135,21 @@ character**: soft-masking and ambiguity codes survive, even though the alignment
 itself ran on an uppercased ACGT/N copy. Only the IUPAC consensus is
 synthesised, and it is uppercase.
 
-**`--ltr-cluster` groups elements into families.** It builds one IUPAC consensus
-LTR per element and clusters those with mmseqs across an identity sweep, keeping
-one table per identity — low identities lump at the lineage level, high ones
-split toward recent bursts, and which you want depends on the question.
-`--internal-cluster` does the same over the internal regions, which is a largely
-independent opinion on the same grouping and so a useful cross-check; its FASTA
-is scratch and is deleted once the tables exist. Clustering parameters were
-grid-searched on *Arabidopsis* against singleton count and family mixing:
-mmseqs beat cd-hit-est, and the consensus LTR beat both the full-length element
-and the 5' LTR alone as input.
+**`--ltr-cluster` groups elements into families.** It builds one consensus LTR
+per element and clusters those with mmseqs, writing one table per identity from
+0.70 to 0.98 (column 1 the family, column 2 the member). Start with 0.75. Lower
+identities give broad families, higher ones split them toward recent bursts. From
+0.70 to 0.90, each family sits inside one family at the identity below.
+
+Two groups merge only when the matching members on each side add up to at least
+half the size of the smaller group, so a single odd element cannot fuse two
+families. Against curated family
+names, 0.75 families score 0.88 in *Arabidopsis*, 0.91 in rice and 0.94 in maize
+(1 is perfect agreement). At 0.80 and above, some large maize families split. See
+[docs/benchmarks.md](docs/benchmarks.md#family-clustering).
+
+`--internal-cluster` clusters the internal regions instead, a useful cross-check
+on the same families.
 
 The consensus costs nothing. It is read straight off the alignment `Kmer2LTR`
 already made to measure K2P, so a consensus and the divergence beside it are two
@@ -439,7 +444,7 @@ signals the tool never uses are then checked as independent confirmation.
 pytest
 ```
 
-395 tests on small synthetic fixtures — no real data required, including a
+488 tests on small synthetic fixtures — no real data required, including a
 miniature reference genome for `--genome`. The handful that shell out to
 `mmseqs` or import `matplotlib` skip themselves when those are absent.
 
