@@ -917,6 +917,7 @@ honest response, not because it is expected to fire.
 ```
 Kmer2LTR/
 ├── pyproject.toml, environment.yml, README.md, LICENSE
+├── docs/           usage · benchmarks · design
 ├── src/kmer2ltr/
 │   ├── cli.py argparse entry point
 │   ├── fasta.py streaming gzip-aware reader, sanitisation
